@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Custom Chat Overlay</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: transparent;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            width: 1920px;
+            height: 1080px;
+        }
+
+        #chat-container {
+            position: fixed;
+            bottom: 80px;
+            left: 40px;
+            width: 500px;
+            max-height: 600px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .chat-message {
+            background: linear-gradient(135deg, rgba(30, 30, 46, 0.95), rgba(24, 24, 37, 0.95));
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 16px 20px;
+            border-left: 4px solid;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            animation: slideIn 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chat-message::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.05) 50%, transparent 70%);
+            transform: translateX(-100%);
+            animation: shine 3s infinite;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(-120%) scale(0.8);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0) scale(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes shine {
+            to {
+                transform: translateX(100%);
+            }
+        }
+
+        @keyframes fadeOut {
+            to {
+                opacity: 0;
+                transform: translateX(-50px) scale(0.95);
+            }
+        }
+
+        .message-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .username {
+            font-weight: 700;
+            font-size: 18px;
+            color: #ffffff;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+        }
+
+        .badges {
+            display: flex;
+            gap: 4px;
+        }
+
+        .badge {
+            width: 20px;
+            height: 20px;
+            object-fit: contain;
+        }
+
+        .message-text {
+            color: #e0e0e0;
+            font-size: 16px;
+            line-height: 1.5;
+            word-wrap: break-word;
+        }
+
+        .message-text img {
+            max-height: 28px;
+            vertical-align: middle;
+            margin: 0 2px;
+        }
+
+        /* Highlight untuk pesan khusus */
+        .chat-message.highlight {
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.2), rgba(255, 165, 0, 0.2));
+            border-left-color: #FFD700;
+            animation: slideIn 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55), pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 8px 32px rgba(255, 215, 0, 0.4);
+            }
+            50% {
+                box-shadow: 0 8px 48px rgba(255, 215, 0, 0.6);
+            }
+        }
+
+        /* Subscriber special */
+        .chat-message.subscriber {
+            border-left-color: #9147ff;
+        }
+
+        /* Moderator */
+        .chat-message.moderator {
+            border-left-color: #00ff88;
+        }
+
+        /* Super chat style */
+        .chat-message.superchat {
+            background: linear-gradient(135deg, rgba(255, 0, 100, 0.3), rgba(138, 0, 230, 0.3));
+            border-left-color: #ff0064;
+            box-shadow: 0 8px 48px rgba(255, 0, 100, 0.5);
+        }
+
+        /* Platform colors */
+        .username.youtube { color: #ff0000; }
+        .username.twitch { color: #9147ff; }
+        .username.facebook { color: #1877f2; }
+        .username.trovo { color: #19d97f; }
+        .username.tiktok { color: #00f2ea; }
+
+        /* Alert overlay */
+        #alert-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .big-alert {
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.95), rgba(255, 140, 0, 0.95));
+            padding: 40px 60px;
+            border-radius: 24px;
+            font-size: 48px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+            box-shadow: 0 16px 64px rgba(255, 215, 0, 0.6);
+            animation: bigAlertIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        @keyframes bigAlertIn {
+            from {
+                transform: scale(0) rotate(-180deg);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1) rotate(0);
+                opacity: 1;
+            }
+        }
+
+        /* Connection status */
+        #status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+
+        #status.connected {
+            background: rgba(0, 200, 0, 0.8);
+        }
+
+        #status.disconnected {
+            background: rgba(200, 0, 0, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <div id="status">Menghubungkan...</div>
+    <div id="chat-container"></div>
+    <div id="alert-overlay"></div>
+
+    <script>
+        // Configuration
+        const CONFIG = {
+            MAX_MESSAGES: 5,
+            MESSAGE_DURATION: 15000,
+            HIGHLIGHT_KEYWORDS: ['!highlight', 'highlight', 'penting'],
+            ENABLE_TTS: false,
+            ENABLE_SOUND: true
+        };
+
+        // Parse URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const SESSION_ID = urlParams.get('session') || urlParams.get('room');
+        const PASSWORD = urlParams.get('password') || '';
+
+        // State
+        let messageQueue = [];
+        let isConnected = false;
+
+        // DOM Elements
+        const chatContainer = document.getElementById('chat-container');
+        const alertOverlay = document.getElementById('alert-overlay');
+        const statusElement = document.getElementById('status');
+
+        // Check session ID
+        if (!SESSION_ID) {
+            console.error('Session ID tidak ditemukan! Tambahkan ?session=YOUR_SESSION_ID ke URL');
+            statusElement.textContent = 'Error: Session ID tidak ditemukan!';
+            statusElement.style.display = 'block';
+            statusElement.classList.add('disconnected');
+        }
+
+        // WebSocket Connection
+        let ws = null;
+
+        function connectWebSocket() {
+            const wsUrl = `wss://io.vdo.ninja:443`;
+            
+            try {
+                ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    console.log('WebSocket connected');
+                    isConnected = true;
+                    statusElement.textContent = 'Terhubung';
+                    statusElement.classList.add('connected');
+                    statusElement.classList.remove('disconnected');
+                    
+                    // Join session
+                    ws.send(JSON.stringify({
+                        join: SESSION_ID,
+                        password: PASSWORD
+                    }));
+                    
+                    setTimeout(() => {
+                        statusElement.style.display = 'none';
+                    }, 3000);
+                };
+                
+                ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleMessage(data);
+                    } catch (e) {
+                        console.error('Parse error:', e);
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    statusElement.textContent = 'Koneksi error';
+                    statusElement.style.display = 'block';
+                    statusElement.classList.add('disconnected');
+                };
+                
+                ws.onclose = () => {
+                    console.log('WebSocket closed, reconnecting...');
+                    isConnected = false;
+                    statusElement.textContent = 'Terputus, menyambung ulang...';
+                    statusElement.style.display = 'block';
+                    statusElement.classList.remove('connected');
+                    statusElement.classList.add('disconnected');
+                    
+                    setTimeout(connectWebSocket, 3000);
+                };
+            } catch (e) {
+                console.error('Connection error:', e);
+                setTimeout(connectWebSocket, 5000);
+            }
+        }
+
+        // Handle incoming messages
+        function handleMessage(data) {
+            console.log('Message received:', data);
+            
+            if (data.chatmessage || data.msg) {
+                displayChatMessage(data);
+            }
+            
+            // Handle special events
+            if (data.type === 'subscription' || data.membership) {
+                showBigAlert(`🎉 ${data.chatname || data.displayname} Baru Subscribe!`);
+                playSound('subscribe');
+            }
+            
+            if (data.type === 'superchat' || data.donation) {
+                showBigAlert(`💰 Super Chat dari ${data.chatname || data.displayname}!`);
+                playSound('superchat');
+            }
+        }
+
+        // Display chat message
+        function displayChatMessage(data) {
+            const message = data.chatmessage || data.msg || '';
+            const username = data.chatname || data.displayname || data.author || 'Anonymous';
+            const platform = data.type || '';
+            
+            // Create message element
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'chat-message';
+            
+            // Add special classes
+            if (isHighlightMessage(message)) {
+                messageDiv.classList.add('highlight');
+            }
+            
+            if (data.membership || data.subscriber) {
+                messageDiv.classList.add('subscriber');
+            }
+            
+            if (data.moderator) {
+                messageDiv.classList.add('moderator');
+            }
+            
+            if (data.donation || data.superchat) {
+                messageDiv.classList.add('superchat');
+            }
+            
+            // Set border color based on platform
+            const borderColors = {
+                youtube: '#ff0000',
+                twitch: '#9147ff',
+                facebook: '#1877f2',
+                trovo: '#19d97f',
+                tiktok: '#00f2ea'
+            };
+            
+            if (borderColors[platform]) {
+                messageDiv.style.borderLeftColor = borderColors[platform];
+            }
+            
+            // Create header
+            const header = document.createElement('div');
+            header.className = 'message-header';
+            
+            // Add badges
+            if (data.badges && data.badges.length > 0) {
+                const badgesDiv = document.createElement('div');
+                badgesDiv.className = 'badges';
+                data.badges.forEach(badge => {
+                    const img = document.createElement('img');
+                    img.src = badge;
+                    img.className = 'badge';
+                    badgesDiv.appendChild(img);
+                });
+                header.appendChild(badgesDiv);
+            }
+            
+            // Add username
+            const usernameSpan = document.createElement('span');
+            usernameSpan.className = `username ${platform}`;
+            usernameSpan.textContent = username;
+            header.appendChild(usernameSpan);
+            
+            // Add message text
+            const textDiv = document.createElement('div');
+            textDiv.className = 'message-text';
+            textDiv.innerHTML = message;
+            
+            messageDiv.appendChild(header);
+            messageDiv.appendChild(textDiv);
+            
+            // Add to container
+            chatContainer.insertBefore(messageDiv, chatContainer.firstChild);
+            
+            // Manage message limit
+            messageQueue.push(messageDiv);
+            if (messageQueue.length > CONFIG.MAX_MESSAGES) {
+                const oldMessage = messageQueue.shift();
+                oldMessage.style.animation = 'fadeOut 0.5s forwards';
+                setTimeout(() => oldMessage.remove(), 500);
+            }
+            
+            // Auto remove after duration
+            setTimeout(() => {
+                if (messageDiv.parentNode) {
+                    messageDiv.style.animation = 'fadeOut 0.5s forwards';
+                    setTimeout(() => {
+                        messageDiv.remove();
+                        messageQueue = messageQueue.filter(m => m !== messageDiv);
+                    }, 500);
+                }
+            }, CONFIG.MESSAGE_DURATION);
+            
+            // TTS if enabled
+            if (CONFIG.ENABLE_TTS && message.includes('!tts')) {
+                speakMessage(message.replace('!tts', ''));
+            }
+        }
+
+        // Check if message should be highlighted
+        function isHighlightMessage(message) {
+            return CONFIG.HIGHLIGHT_KEYWORDS.some(keyword => 
+                message.toLowerCase().includes(keyword.toLowerCase())
+            );
+        }
+
+        // Show big alert
+        function showBigAlert(text) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'big-alert';
+            alertDiv.textContent = text;
+            
+            alertOverlay.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.style.animation = 'fadeOut 0.5s forwards';
+                setTimeout(() => alertDiv.remove(), 500);
+            }, 5000);
+        }
+
+        // Text-to-speech
+        function speakMessage(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'id-ID';
+                utterance.rate = 0.9;
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        // Play sound effect
+        function playSound(type) {
+            if (!CONFIG.ENABLE_SOUND) return;
+            
+            // Anda bisa menambahkan file audio di sini
+            // const audio = new Audio(`sounds/${type}.mp3`);
+            // audio.play();
+        }
+
+        // Initialize
+        if (SESSION_ID) {
+            console.log('Connecting to session:', SESSION_ID);
+            connectWebSocket();
+        }
+
+        // Test message (untuk testing tanpa stream)
+        window.testMessage = function(username = 'TestUser', message = 'Halo ini test message!') {
+            handleMessage({
+                chatname: username,
+                chatmessage: message,
+                type: 'youtube'
+            });
+        };
+
+        console.log('Chat Overlay Ready! Session ID:', SESSION_ID);
+        console.log('Test dengan: testMessage("Username", "Pesan test")');
+    </script>
+</body>
+</html>
